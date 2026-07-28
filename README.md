@@ -21,7 +21,8 @@ A fast command-line file copy utility written in Rust.
 - Verbose mode
 - Automatic destination filename when the destination is a directory
 - Buffered reading/writing (4 KB blocks)
-
+---
+![CopyFile Logo](images/copyfile.png)
 ---
 
 ## Building
