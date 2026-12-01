@@ -12,6 +12,11 @@ use std::vec::Vec;
 
 const BLOCK_SIZE: usize = 4096; // 4KB block size
 
+// Process exit codes
+const EXIT_OK: i32 = 0;
+const EXIT_FAILURE: i32 = 1; // The copy/move itself failed
+const EXIT_USAGE: i32 = 2; // Bad or missing arguments
+
 #[derive(Clone)]
 struct Options {
     ascii: bool,
@@ -289,7 +294,8 @@ fn copy_file(options: &Options) -> std::io::Result<()> {
         }
     }
 
-    while let Ok(n) = reader.read(&mut buffer) {
+    loop {
+        let n = reader.read(&mut buffer)?;
         if options.progress {
             let val: u64 = (acum as u64 * 100) / file_size;
             if val > col {
@@ -357,7 +363,7 @@ fn main() {
             match &arg[..] {
                 "-h" | "--help" => {
                     print_help();
-                    process::exit(0x0100);
+                    process::exit(EXIT_OK);
                 }
                 "-v" | "--verbose" => {
                     options.verbose = true;
@@ -392,6 +398,8 @@ fn main() {
         error = String::from("You need to give me at least a file and a destination, RTFM!");
     }
 
+    let mut exit_code = EXIT_OK;
+
     if got_src && got_dst {
         let mut proceed = false;
         if !file_exists(options.source.as_str()) {
@@ -403,29 +411,39 @@ fn main() {
                         concatenate_path(options.destination.as_str(), file_name.as_str());
                     proceed = true
                 }
-                Err(e) => print_error(&options, e),
+                Err(e) => {
+                    error = e.to_string();
+                }
             }
         } else {
             proceed = true
         }
         if true == proceed {
-            if file_exists(options.destination.as_str()) && !options.force {
+            if file_exists(options.destination.as_str()) && !options.force && !options.resume {
                 print_failure(&options, String::from("The destination already exists."));
+                exit_code = EXIT_FAILURE;
             } else {
                 match copy_file(&options) {
                     Ok(_) => {
                         if options.move_file {
                             match remove_source(&options.source.as_str()) {
                                 Ok(()) => (),
-                                Err(e) => print_error(&options, e),
+                                Err(e) => {
+                                    print_error(&options, e);
+                                    exit_code = EXIT_FAILURE;
+                                }
                             }
                         }
                     }
-                    Err(e) => print_error(&options, e),
+                    Err(e) => {
+                        print_error(&options, e);
+                        exit_code = EXIT_FAILURE;
+                    }
                 }
             }
         } else {
             print_failure(&options, error);
+            exit_code = EXIT_FAILURE;
         }
     } else {
         if !got_src {
@@ -435,5 +453,8 @@ fn main() {
         }
 
         print_failure(&options, error);
+        exit_code = EXIT_USAGE;
     }
+
+    process::exit(exit_code);
 }
