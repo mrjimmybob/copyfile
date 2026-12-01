@@ -94,7 +94,7 @@ fn print_file_size(file_path: &str) -> io::Result<()> {
 fn print_help() {
     let mayor_version: u32 = 1;
     let minor_version: u32 = 0;
-    let revision: u32 = 0;
+    let revision: u32 = 1;
 
     println!(
         "{}",
